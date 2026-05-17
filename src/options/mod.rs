@@ -80,7 +80,6 @@ mod dir_action;
 mod file_name;
 mod filter;
 mod flags;
-mod metadata;
 mod theme;
 mod view;
 
@@ -99,6 +98,12 @@ pub use self::vars::Vars;
 mod version;
 use self::version::VersionString;
 
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Profile {
+    None,
+    Scientific,
+}
 
 /// These **options** represent a parsed, error-checked versions of the
 /// user’s command-line options.
@@ -120,6 +125,9 @@ pub struct Options {
 
     /// The options to make up the styles of the UI and file names.
     pub theme: ThemeOptions,
+
+    /// The profile to use for output formatting.
+    pub profile: Profile,
 }
 
 impl Options {
@@ -184,12 +192,16 @@ impl Options {
             )));
         }
 
-        let view = View::deduce(matches, vars)?;
-        let dir_action = DirAction::deduce(matches, matches!(view.mode, Mode::Details(_)))?;
+        let profile = matches.get(&flags::PROFILE)?.map_or(Profile::None, |w| {
+            if w == "scientific" { Profile::Scientific } else { Profile::None }
+        });
+        let view = View::deduce(matches, vars, profile)?;
+        let is_details_like = matches!(view.mode, Mode::Details(_));
+        let dir_action = DirAction::deduce(matches, is_details_like)?;
         let filter = FileFilter::deduce(matches)?;
         let theme = ThemeOptions::deduce(matches, vars)?;
 
-        Ok(Self { dir_action, filter, view, theme })
+        Ok(Self { dir_action, filter, view, theme, profile })
     }
 }
 

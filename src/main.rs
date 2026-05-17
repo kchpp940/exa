@@ -35,7 +35,7 @@ use crate::fs::{Dir, File};
 use crate::fs::feature::git::GitCache;
 use crate::fs::filter::GitIgnore;
 use crate::options::{Options, Vars, vars, OptionsResult};
-use crate::output::{escape, lines, grid, grid_details, details, View, Mode};
+use crate::output::{escape, View, Render};
 use crate::theme::Theme;
 
 mod fs;
@@ -166,6 +166,7 @@ fn git_options(options: &Options, args: &[&OsStr]) -> Option<GitCache> {
 }
 
 impl<'args> Exa<'args> {
+
     /// # Errors
     ///
     /// Will return `Err` if printing to stderr fails.
@@ -274,56 +275,29 @@ impl<'args> Exa<'args> {
         }
 
         let theme = &self.theme;
+        let profile = self.options.profile;
         let View { ref mode, ref file_style, .. } = self.options.view;
 
-        match (mode, self.console_width) {
-            (Mode::Grid(ref opts), Some(console_width)) => {
-                let filter = &self.options.filter;
-                let r = grid::Render { files, theme, file_style, opts, console_width, filter };
-                r.render(&mut self.writer)
-            }
+        let filter = &self.options.filter;
+        let recurse = self.options.dir_action.recurse_options();
+        let git_ignoring = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
+        let git = self.git.as_ref();
 
-            (Mode::Grid(_), None) |
-            (Mode::Lines,   _)    => {
-                let filter = &self.options.filter;
-                let r = lines::Render { files, theme, file_style, filter };
-                r.render(&mut self.writer)
-            }
+        let render = Render {
+            dir,
+            files,
+            theme,
+            file_style,
+            mode,
+            console_width: self.console_width,
+            filter,
+            git_ignoring,
+            git,
+            recurse,
+            profile,
+        };
 
-            (Mode::Details(ref opts), _) => {
-                let filter = &self.options.filter;
-                let recurse = self.options.dir_action.recurse_options();
-
-                let git_ignoring = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
-                let git = self.git.as_ref();
-                let r = details::Render { dir, files, theme, file_style, opts, recurse, filter, git_ignoring, git };
-                r.render(&mut self.writer)
-            }
-
-            (Mode::GridDetails(ref opts), Some(console_width)) => {
-                let grid = &opts.grid;
-                let details = &opts.details;
-                let row_threshold = opts.row_threshold;
-
-                let filter = &self.options.filter;
-                let git_ignoring = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
-                let git = self.git.as_ref();
-
-                let r = grid_details::Render { dir, files, theme, file_style, grid, details, filter, row_threshold, git_ignoring, git, console_width };
-                r.render(&mut self.writer)
-            }
-
-            (Mode::GridDetails(ref opts), None) => {
-                let opts = &opts.to_details_options();
-                let filter = &self.options.filter;
-                let recurse = self.options.dir_action.recurse_options();
-                let git_ignoring = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
-
-                let git = self.git.as_ref();
-                let r = details::Render { dir, files, theme, file_style, opts, recurse, filter, git_ignoring, git };
-                r.render(&mut self.writer)
-            }
-        }
+        render.render(&mut self.writer)
     }
 }
 

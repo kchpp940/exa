@@ -1,6 +1,7 @@
 use crate::fs::feature::xattr;
 use crate::options::{flags, OptionsError, NumberSource, Vars};
 use crate::options::parser::MatchedFlags;
+use crate::options::Profile;
 use crate::output::{View, Mode, TerminalWidth, grid, details};
 use crate::output::grid_details::{self, RowThreshold};
 use crate::output::file_name::Options as FileStyle;
@@ -9,8 +10,8 @@ use crate::output::time::TimeFormat;
 
 
 impl View {
-    pub fn deduce<V: Vars>(matches: &MatchedFlags<'_>, vars: &V) -> Result<Self, OptionsError> {
-        let mode = Mode::deduce(matches, vars)?;
+    pub fn deduce<V: Vars>(matches: &MatchedFlags<'_>, vars: &V, profile: Profile) -> Result<Self, OptionsError> {
+        let mode = Mode::deduce(matches, vars, profile)?;
         let width = TerminalWidth::deduce(vars)?;
         let file_style = FileStyle::deduce(matches, vars)?;
         Ok(Self { mode, width, file_style })
@@ -28,13 +29,13 @@ impl Mode {
     ///
     /// This is complicated a little by the fact that `--grid` and `--tree`
     /// can also combine with `--long`, so care has to be taken to use the
-    pub fn deduce<V: Vars>(matches: &MatchedFlags<'_>, vars: &V) -> Result<Self, OptionsError> {
+    pub fn deduce<V: Vars>(matches: &MatchedFlags<'_>, vars: &V, profile: Profile) -> Result<Self, OptionsError> {
         let flag = matches.has_where_any(|f| f.matches(&flags::LONG) || f.matches(&flags::ONE_LINE)
                                           || f.matches(&flags::GRID) || f.matches(&flags::TREE));
 
         let flag = if let Some(f) = flag { f } else {
             Self::strict_check_long_flags(matches)?;
-            let grid = grid::Options::deduce(matches)?;
+            let grid = grid::Options::deduce(matches, profile)?;
             return Ok(Self::Grid(grid));
         };
 
@@ -43,13 +44,13 @@ impl Mode {
         || (flag.matches(&flags::GRID) && matches.has(&flags::LONG)?)
         {
             let _ = matches.has(&flags::LONG)?;
-            let details = details::Options::deduce_long(matches, vars)?;
+            let details = details::Options::deduce_long(matches, vars, profile)?;
 
             let flag = matches.has_where_any(|f| f.matches(&flags::GRID) || f.matches(&flags::TREE));
 
             if flag.is_some() && flag.unwrap().matches(&flags::GRID) {
                 let _ = matches.has(&flags::GRID)?;
-                let grid = grid::Options::deduce(matches)?;
+                let grid = grid::Options::deduce(matches, profile)?;
                 let row_threshold = RowThreshold::deduce(vars)?;
                 let grid_details = grid_details::Options { grid, details, row_threshold };
                 return Ok(Self::GridDetails(grid_details));
@@ -63,7 +64,7 @@ impl Mode {
 
         if flag.matches(&flags::TREE) {
             let _ = matches.has(&flags::TREE)?;
-            let details = details::Options::deduce_tree(matches)?;
+            let details = details::Options::deduce_tree(matches, profile)?;
             return Ok(Self::Details(details));
         }
 
@@ -72,7 +73,7 @@ impl Mode {
             return Ok(Self::Lines);
         }
 
-        let grid = grid::Options::deduce(matches)?;
+        let grid = grid::Options::deduce(matches, profile)?;
         Ok(Self::Grid(grid))
     }
 
@@ -101,7 +102,7 @@ impl Mode {
 
 
 impl grid::Options {
-    fn deduce(matches: &MatchedFlags<'_>) -> Result<Self, OptionsError> {
+    fn deduce(matches: &MatchedFlags<'_>, _profile: Profile) -> Result<Self, OptionsError> {
         let grid = grid::Options {
             across: matches.has(&flags::ACROSS)?,
         };
@@ -112,7 +113,7 @@ impl grid::Options {
 
 
 impl details::Options {
-    fn deduce_tree(matches: &MatchedFlags<'_>) -> Result<Self, OptionsError> {
+    fn deduce_tree(matches: &MatchedFlags<'_>, _profile: Profile) -> Result<Self, OptionsError> {
         let details = details::Options {
             table: None,
             header: false,
@@ -122,7 +123,7 @@ impl details::Options {
         Ok(details)
     }
 
-    fn deduce_long<V: Vars>(matches: &MatchedFlags<'_>, vars: &V) -> Result<Self, OptionsError> {
+    fn deduce_long<V: Vars>(matches: &MatchedFlags<'_>, vars: &V, _profile: Profile) -> Result<Self, OptionsError> {
         if matches.is_strict() {
             if matches.has(&flags::ACROSS)? && ! matches.has(&flags::GRID)? {
                 return Err(OptionsError::Useless(&flags::ACROSS, true, &flags::LONG));
@@ -132,9 +133,12 @@ impl details::Options {
             }
         }
 
+        let table = Some(TableOptions::deduce(matches, vars)?);
+        let header = matches.has(&flags::HEADER)?;
+
         Ok(details::Options {
-            table: Some(TableOptions::deduce(matches, vars)?),
-            header: matches.has(&flags::HEADER)?,
+            table,
+            header,
             xattr: xattr::ENABLED && matches.has(&flags::EXTENDED)?,
         })
     }
@@ -402,6 +406,30 @@ mod test {
             }
         };
 
+
+        ($name:ident: Mode <- $inputs:expr, $vars:expr; $stricts:expr => err $result:expr) => {
+            /// Like above, but for Mode with profile.
+            #[test]
+            fn $name() {
+                for result in parse_for_test($inputs.as_ref(), TEST_ARGS, $stricts, |mf| Mode::deduce(mf, &$vars, Profile::None)) {
+                    assert_eq!(result.unwrap_err(), $result);
+                }
+            }
+        };
+
+        ($name:ident: Mode <- $inputs:expr, $vars:expr; $stricts:expr => like $pat:pat) => {
+            /// Like further above, but for Mode with profile.
+            #[test]
+            fn $name() {
+                for result in parse_for_test($inputs.as_ref(), TEST_ARGS, $stricts, |mf| Mode::deduce(mf, &$vars, Profile::None)) {
+                    println!("Testing {:?}", result);
+                    match result {
+                        $pat => assert!(true),
+                        _    => assert!(false),
+                    }
+                }
+            }
+        };
 
         ($name:ident: $type:ident <- $inputs:expr, $vars:expr; $stricts:expr => err $result:expr) => {
             /// Like above, but with $vars.
