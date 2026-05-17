@@ -14,7 +14,7 @@ use users::UsersCache;
 
 use crate::fs::{File, fields as f};
 use crate::fs::feature::git::GitCache;
-use crate::output::cell::TextCell;
+use crate::output::cell::{TextCell, DisplayWidth};
 use crate::output::render::TimeRender;
 use crate::output::time::TimeFormat;
 use crate::theme::Theme;
@@ -532,7 +532,7 @@ impl<'a, 'f> Table<'a> {
                       .enumerate();
 
         for (n, (this_cell, width)) in iter {
-            let padding = width - *this_cell.width;
+            let padding = *width - this_cell.width;
 
             match self.columns[n].alignment() {
                 Alignment::Left => {
@@ -553,10 +553,10 @@ impl<'a, 'f> Table<'a> {
 }
 
 
-pub struct TableWidths(Vec<usize>);
+pub struct TableWidths(Vec<DisplayWidth>);
 
 impl Deref for TableWidths {
-    type Target = [usize];
+    type Target = [DisplayWidth];
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -565,16 +565,16 @@ impl Deref for TableWidths {
 
 impl TableWidths {
     pub fn zero(count: usize) -> Self {
-        Self(vec![0; count])
+        Self(vec![DisplayWidth::from(0); count])
     }
 
     pub fn add_widths(&mut self, row: &Row) {
         for (old_width, cell) in self.0.iter_mut().zip(row.cells.iter()) {
-            *old_width = max(*old_width, *cell.width);
+            *old_width = max(*old_width, cell.width);
         }
     }
 
     pub fn total(&self) -> usize {
-        self.0.len() + self.0.iter().sum::<usize>()
+        self.0.len() + self.0.iter().map(|w| **w).sum::<usize>()
     }
 }

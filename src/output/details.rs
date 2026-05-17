@@ -62,7 +62,7 @@
 
 use std::io::{self, Write};
 use std::mem::MaybeUninit;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::vec::IntoIter as VecIntoIter;
 
 use ansi_term::Style;
@@ -73,7 +73,7 @@ use crate::fs::dir_action::RecurseOptions;
 use crate::fs::feature::git::GitCache;
 use crate::fs::feature::xattr::{Attribute, FileAttributes};
 use crate::fs::filter::FileFilter;
-use crate::output::cell::TextCell;
+use crate::output::cell::{TextCell, DisplayWidth};
 use crate::output::file_name::Options as FileStyle;
 use crate::output::table::{Table, Options as TableOptions, Row as TableRow};
 use crate::output::tree::{TreeTrunk, TreeParams, TreeDepth};
@@ -172,14 +172,14 @@ impl<'a> Render<'a> {
             // This is weird, but I can’t find a way around it:
             // https://internals.rust-lang.org/t/should-option-mut-t-implement-copy/3715/6
             let mut table = Some(table);
-            self.add_files_to_table(&mut pool, &mut table, &mut rows, &self.files, TreeDepth::root(), self.dir);
+            self.add_files_to_table(&mut pool, &mut table, &mut rows, &self.files, TreeDepth::root());
 
             for row in self.iterate_with_table(table.unwrap(), rows) {
                 writeln!(w, "{}", row.strings())?
             }
         }
         else {
-            self.add_files_to_table(&mut pool, &mut None, &mut rows, &self.files, TreeDepth::root(), self.dir);
+            self.add_files_to_table(&mut pool, &mut None, &mut rows, &self.files, TreeDepth::root());
 
             for row in self.iterate(rows) {
                 writeln!(w, "{}", row.strings())?
@@ -191,7 +191,7 @@ impl<'a> Render<'a> {
 
     /// Adds files to the table, possibly recursively. This is easily
     /// parallelisable, and uses a pool of threads.
-    fn add_files_to_table<'dir>(&self, pool: &mut Pool, table: &mut Option<Table<'a>>, rows: &mut Vec<Row>, src: &[File<'dir>], depth: TreeDepth, parent_dir: Option<&'dir Dir>) {
+    fn add_files_to_table<'dir>(&self, pool: &mut Pool, table: &mut Option<Table<'a>>, rows: &mut Vec<Row>, src: &[File<'dir>], depth: TreeDepth) {
         use std::sync::{Arc, Mutex};
         use log::*;
         use crate::fs::feature::xattr;
@@ -257,23 +257,12 @@ impl<'a> Render<'a> {
                     let mut dir = None;
                     if let Some(r) = self.recurse {
                         if file.is_directory() && r.tree && ! r.is_too_deep(depth.0) {
-                            if let Some(parent) = parent_dir {
-                                match parent.subdir(file.path.clone()) {
-                                    Ok(d) => {
-                                        dir = Some(d);
-                                    }
-                                    Err(e) => {
-                                        errors.push((e, None));
-                                    }
+                            match file.to_dir() {
+                                Ok(d) => {
+                                    dir = Some(d);
                                 }
-                            } else {
-                                match file.to_dir() {
-                                    Ok(d) => {
-                                        dir = Some(d);
-                                    }
-                                    Err(e) => {
-                                        errors.push((e, None));
-                                    }
+                                Err(e) => {
+                                    errors.push((e, None));
                                 }
                             }
                         }
@@ -311,7 +300,7 @@ impl<'a> Render<'a> {
             rows.push(row);
 
             if let Some(ref dir) = egg.dir {
-                for file_to_add in dir.files(self.filter, self.git, self.git_ignoring) {
+                for file_to_add in dir.files(self.filter.dot_filter, self.git, self.git_ignoring) {
                     match file_to_add {
                         Ok(f) => {
                             files.push(f);
@@ -322,6 +311,8 @@ impl<'a> Render<'a> {
                     }
                 }
 
+                self.filter.filter_child_files(&mut files);
+
                 if ! files.is_empty() {
                     for xattr in egg.xattrs {
                         rows.push(self.render_xattr(&xattr, TreeParams::new(depth.deeper(), false)));
@@ -331,7 +322,7 @@ impl<'a> Render<'a> {
                         rows.push(self.render_error(&error, TreeParams::new(depth.deeper(), false), path));
                     }
 
-                    self.add_files_to_table(pool, table, rows, &files, depth.deeper(), egg.dir.as_ref());
+                    self.add_files_to_table(pool, table, rows, &files, depth.deeper());
                     continue;
                 }
             }
@@ -448,7 +439,8 @@ impl<'a> Iterator for TableIter<'a> {
                 };
 
             for tree_part in self.tree_trunk.new_row(row.tree) {
-                cell.push(self.tree_style.paint(tree_part.ascii_art()), 4);
+                let art = tree_part.ascii_art();
+                cell.push(self.tree_style.paint(art), *DisplayWidth::from(art));
             }
 
             // If any tree characters have been printed, then add an extra
@@ -478,7 +470,8 @@ impl Iterator for Iter {
             let mut cell = TextCell::default();
 
             for tree_part in self.tree_trunk.new_row(row.tree) {
-                cell.push(self.tree_style.paint(tree_part.ascii_art()), 4);
+                let art = tree_part.ascii_art();
+                cell.push(self.tree_style.paint(art), *DisplayWidth::from(art));
             }
 
             // If any tree characters have been printed, then add an extra

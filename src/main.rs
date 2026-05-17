@@ -213,6 +213,8 @@ impl<'args> Exa<'args> {
     fn print_dirs(&mut self, dir_files: Vec<Dir>, mut first: bool, is_only_dir: bool, exit_status: i32) -> io::Result<i32> {
         for dir in dir_files {
 
+            // Put a gap between directories, or between the list of files and
+            // the first directory.
             if first {
                 first = false;
             }
@@ -228,13 +230,14 @@ impl<'args> Exa<'args> {
 
             let mut children = Vec::new();
             let git_ignore = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
-            for file in dir.files(&self.options.filter, self.git.as_ref(), git_ignore) {
+            for file in dir.files(self.options.filter.dot_filter, self.git.as_ref(), git_ignore) {
                 match file {
                     Ok(file)        => children.push(file),
                     Err((path, e))  => writeln!(io::stderr(), "[{}: {}]", path.display(), e)?,
                 }
             };
 
+            self.options.filter.filter_child_files(&mut children);
             self.options.filter.sort_files(&mut children);
 
             if let Some(recurse_opts) = self.options.dir_action.recurse_options() {
@@ -244,13 +247,7 @@ impl<'args> Exa<'args> {
                     let mut child_dirs = Vec::new();
                     for child_dir in children.iter().filter(|f| f.is_directory() && ! f.is_all_all) {
                         match child_dir.to_dir() {
-                            Ok(d)   => {
-                                let subdir = dir.subdir(d.path);
-                                match subdir {
-                                    Ok(sd) => child_dirs.push(sd),
-                                    Err(e) => writeln!(io::stderr(), "{}: {}", child_dir.path.display(), e)?,
-                                }
-                            }
+                            Ok(d)   => child_dirs.push(d),
                             Err(e)  => writeln!(io::stderr(), "{}: {}", child_dir.path.display(), e)?,
                         }
                     }

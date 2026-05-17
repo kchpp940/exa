@@ -6,7 +6,7 @@ use datetime::{LocalDateTime, TimeZone, DatePiece, TimePiece};
 use datetime::fmt::DateFormat;
 
 use lazy_static::lazy_static;
-use unicode_width::UnicodeWidthStr;
+use crate::output::cell::display_width;
 
 
 /// Every timestamp in exa needs to be rendered by a **time format**.
@@ -211,7 +211,7 @@ lazy_static! {
         // to detect the longest and set the output format accordingly.
         let mut maximum_month_width = 0;
         for i in 0..11 {
-            let current_month_width = UnicodeWidthStr::width(&*LOCALE.short_month_name(i));
+            let current_month_width = display_width(&*LOCALE.short_month_name(i));
             maximum_month_width = std::cmp::max(maximum_month_width, current_month_width);
         }
         maximum_month_width

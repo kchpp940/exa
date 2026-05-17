@@ -1,7 +1,7 @@
 use ansi_term::{ANSIString, Style};
 
 use crate::fs::fields as f;
-use crate::output::cell::{TextCell, DisplayWidth};
+use crate::output::cell::{TextCell, TextCellContents};
 use crate::output::render::FiletypeColours;
 
 
@@ -15,13 +15,9 @@ impl f::PermissionsPlus {
            chars.push(colours.attribute().paint("@"));
         }
 
-        // As these are all ASCII characters, we can guarantee that they’re
-        // all going to be one character wide, and don’t need to compute the
-        // cell’s display width.
-        TextCell {
-            width:    DisplayWidth::from(chars.len()),
-            contents: chars.into(),
-        }
+        let contents: TextCellContents = chars.into();
+        let width = contents.width();
+        TextCell { width, contents }
     }
 
     #[cfg(windows)]
@@ -29,10 +25,9 @@ impl f::PermissionsPlus {
         let mut chars = vec![ self.attributes.render_type(colours) ];
         chars.extend(self.attributes.render(colours));
 
-        TextCell {
-            width:    DisplayWidth::from(chars.len()),
-            contents: chars.into(),
-        }
+        let contents: TextCellContents = chars.into();
+        let width = contents.width();
+        TextCell { width, contents }
     }
 }
 
