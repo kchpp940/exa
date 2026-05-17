@@ -16,6 +16,10 @@ version = "0.10.1"
 [[bin]]
 name = "exa"
 
+[[bin]]
+name = "generate-docs"
+path = "devtools/generate-docs.rs"
+
 
 [dependencies]
 ansi_term = "0.12"

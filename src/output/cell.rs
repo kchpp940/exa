@@ -1,53 +1,10 @@
 //! The `TextCell` type for the details and lines views.
 
 use std::iter::Sum;
-use std::ops::{Add, Sub, Deref, DerefMut};
+use std::ops::{Add, Deref, DerefMut};
 
 use ansi_term::{Style, ANSIString, ANSIStrings};
-use unicode_width::UnicodeWidthChar;
-
-
-/// Compute the display width of a string, correctly handling:
-/// - ANSI escape sequences (stripped before calculation)
-/// - Nerd Font PUA characters (fixed width of 1)
-/// - Unicode wide characters (width 2)
-/// - Zero-width characters
-pub fn display_width(input: &str) -> usize {
-    let mut width = 0;
-    let mut chars = input.chars().peekable();
-    
-    while let Some(c) = chars.next() {
-        if c == '\x1b' {
-            while let Some(&next) = chars.peek() {
-                chars.next();
-                if next == 'm' {
-                    break;
-                }
-            }
-            continue;
-        }
-        
-        width += char_width(c);
-    }
-    
-    width
-}
-
-fn char_width(c: char) -> usize {
-    let cp = c as u32;
-    
-    if is_pua_char(cp) {
-        return 1;
-    }
-    
-    UnicodeWidthChar::width(c).unwrap_or(0)
-}
-
-fn is_pua_char(cp: u32) -> bool {
-    (cp >= 0xE000 && cp <= 0xF8FF) ||
-    (cp >= 0xF0000 && cp <= 0xFFFFD) ||
-    (cp >= 0x100000 && cp <= 0x10FFFD)
-}
+use unicode_width::UnicodeWidthStr;
 
 
 /// An individual cell that holds text in a table, used in the details and
@@ -119,23 +76,22 @@ impl TextCell {
     /// Adds the given number of unstyled spaces after this cell.
     ///
     /// This method allocates a `String` to hold the spaces.
-    pub fn add_spaces(&mut self, count: impl Into<DisplayWidth>) {
-        let width = count.into();
-        self.width = self.width + width;
+    pub fn add_spaces(&mut self, count: usize) {
+        (*self.width) += count;
 
-        let spaces: String = " ".repeat(*width);
+        let spaces: String = " ".repeat(count);
         self.contents.0.push(Style::default().paint(spaces));
     }
 
     /// Adds the contents of another `ANSIString` to the end of this cell.
-    pub fn push(&mut self, string: ANSIString<'static>, extra_width: impl Into<DisplayWidth>) {
+    pub fn push(&mut self, string: ANSIString<'static>, extra_width: usize) {
         self.contents.0.push(string);
-        self.width = self.width + extra_width.into();
+        (*self.width) += extra_width;
     }
 
     /// Adds all the contents of another `TextCell` to the end of this cell.
     pub fn append(&mut self, other: Self) {
-        self.width = self.width + other.width;
+        (*self.width) += *other.width;
         self.contents.0.extend(other.contents.0);
     }
 }
@@ -235,12 +191,12 @@ impl TextCellContents {
 ///
 /// It has `From` impls that convert an input string or fixed with to values
 /// of this type, and will `Deref` to the contained `usize` value.
-#[derive(PartialEq, Eq, Debug, Clone, Copy, Default, PartialOrd, Ord)]
+#[derive(PartialEq, Eq, Debug, Clone, Copy, Default)]
 pub struct DisplayWidth(usize);
 
 impl<'a> From<&'a str> for DisplayWidth {
     fn from(input: &'a str) -> Self {
-        Self(display_width(input))
+        Self(UnicodeWidthStr::width(input))
     }
 }
 
@@ -280,22 +236,6 @@ impl Add<usize> for DisplayWidth {
     }
 }
 
-impl Sub for DisplayWidth {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        Self(self.0 - rhs.0)
-    }
-}
-
-impl Sub<usize> for DisplayWidth {
-    type Output = Self;
-
-    fn sub(self, rhs: usize) -> Self::Output {
-        Self(self.0 - rhs)
-    }
-}
-
 impl Sum for DisplayWidth {
     fn sum<I>(iter: I) -> Self
     where I: Iterator<Item = Self>
@@ -307,7 +247,7 @@ impl Sum for DisplayWidth {
 
 #[cfg(test)]
 mod width_unit_test {
-    use super::{DisplayWidth, display_width};
+    use super::DisplayWidth;
 
     #[test]
     fn empty_string() {
@@ -332,36 +272,5 @@ mod width_unit_test {
     fn addition_usize() {
         let cell = DisplayWidth::from("/usr/bin/");
         assert_eq!(*(cell + 8), 17);
-    }
-
-    #[test]
-    fn ansi_escape_sequence() {
-        assert_eq!(display_width("\x1b[32mNM\x1b[0m"), 2);
-        assert_eq!(display_width("\x1b[1;31mHello\x1b[0m"), 5);
-    }
-
-    #[test]
-    fn pua_icon_characters() {
-        assert_eq!(display_width("\u{f115}"), 1);
-        assert_eq!(display_width("\u{f15b}"), 1);
-        assert_eq!(display_width("\u{e7a8}"), 1);
-    }
-
-    #[test]
-    fn wide_characters() {
-        assert_eq!(display_width("中"), 2);
-        assert_eq!(display_width("a中b"), 4);
-    }
-
-    #[test]
-    fn mixed_content() {
-        assert_eq!(display_width("\x1b[32m\u{f115}\x1b[0m file.txt"), 10);
-    }
-
-    #[test]
-    fn tree_characters() {
-        assert_eq!(display_width("├──"), 3);
-        assert_eq!(display_width("│  "), 3);
-        assert_eq!(display_width("└──"), 3);
     }
 }

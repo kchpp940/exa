@@ -80,6 +80,7 @@ mod dir_action;
 mod file_name;
 mod filter;
 mod flags;
+mod metadata;
 mod theme;
 mod view;
 

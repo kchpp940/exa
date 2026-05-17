@@ -1,8 +1,8 @@
-% exa(1) v0.9.0
+% exa(1) v0.10.1
 
 <!-- This is the exa(1) man page, written in Markdown. -->
-<!-- To generate the roff version, run `just man`, -->
-<!-- and the man page will appear in the ‘target’ directory. -->
+<!-- This file is auto-generated from src/options/metadata.rs. -->
+<!-- Do not edit manually. Run `cargo run --bin generate-docs` to regenerate. -->
 
 
 NAME
@@ -32,86 +32,78 @@ EXAMPLES
 : Displays a list of files with the largest at the top.
 
 `exa --long --header --inode --git`
-: Displays a table of files with a header, showing each file’s metadata, inode, and Git status.
+: Displays a table of files with a header, showing each file's metadata, inode, and Git status.
 
 `exa --long --tree --level=3`
-: Displays a tree of files, three levels deep, as well as each file’s metadata.
+: Displays a tree of files, three levels deep, as well as each file's metadata.
 
 
 DISPLAY OPTIONS
 ===============
 
 `-1`, `--oneline`
-: Display one entry per line.
-
-`-F`, `--classify`
-: Display file kind indicators next to file names.
-
-`-G`, `--grid`
-: Display entries as a grid (default).
+: display one entry per line.
 
 `-l`, `--long`
-: Display extended file metadata as a table.
+: display extended file metadata as a table.
 
-`-R`, `--recurse`
-: Recurse into directories.
-
-`-T`, `--tree`
-: Recurse into directories as a tree.
+`-G`, `--grid`
+: display entries as a grid (default).
 
 `-x`, `--across`
-: Sort the grid across, rather than downwards.
+: sort the grid across, rather than downwards.
 
-`--color`, `--colour=WHEN`
-: When to use terminal colours.
-Valid settings are ‘`always`’, ‘`automatic`’, and ‘`never`’.
+`-R`, `--recurse`
+: recurse into directories.
 
-`--color-scale`, `--colour-scale`
-: Colour file sizes on a scale.
+`-T`, `--tree`
+: recurse into directories as a tree.
+
+`-F`, `--classify`
+: display type indicator by file names.
+
+`--color=WHEN`
+: when to use terminal colours.
+Valid settings are 'always', 'auto', 'automatic', and 'never'.
+
+`--color-scale`
+: highlight levels of file sizes distinctly.
 
 `--icons`
-: Display icons next to file names.
+: display icons.
 
 `--no-icons`
-: Don't display icons. (Always overrides --icons)
+: don't display icons (always overrides --icons).
 
 
 FILTERING AND SORTING OPTIONS
 =============================
 
 `-a`, `--all`
-: Show hidden and “dot” files.
-Use this twice to also show the ‘`.`’ and ‘`..`’ directories.
+: show hidden and 'dot' files.
+Use this twice to also show the '.' and '..' directories.
 
 `-d`, `--list-dirs`
-: List directories as regular files, rather than recursing and listing their contents.
+: list directories as files; don't list their contents.
 
 `-L`, `--level=DEPTH`
-: Limit the depth of recursion.
+: limit the depth of recursion.
 
 `-r`, `--reverse`
-: Reverse the sort order.
+: reverse the sort order.
 
 `-s`, `--sort=SORT_FIELD`
-: Which field to sort by.
-
-Valid sort fields are ‘`name`’, ‘`Name`’, ‘`extension`’, ‘`Extension`’, ‘`size`’, ‘`modified`’, ‘`changed`’, ‘`accessed`’, ‘`created`’, ‘`inode`’, ‘`type`’, and ‘`none`’.
-
-The `modified` sort field has the aliases ‘`date`’, ‘`time`’, and ‘`newest`’, and its reverse order has the aliases ‘`age`’ and ‘`oldest`’.
-
-Sort fields starting with a capital letter will sort uppercase before lowercase: ‘A’ then ‘B’ then ‘a’ then ‘b’. Fields starting with a lowercase letter will mix them: ‘A’ then ‘a’ then ‘B’ then ‘b’.
-
-`-I`, `--ignore-glob=GLOBS`
-: Glob patterns, pipe-separated, of files to ignore.
-
-`--git-ignore` [if exa was built with git support]
-: Do not list files that are ignored by Git.
+: which field to sort by.
+Valid sort fields are 'name', 'Name', 'extension', 'Extension', 'size', 'modified', 'changed', 'accessed', 'created', 'inode', 'type', and 'none'. The 'modified' sort field has the aliases 'date', 'time', and 'newest', and its reverse order has the aliases 'age' and 'oldest'.
 
 `--group-directories-first`
-: List directories before other files.
+: list directories before other files.
 
 `-D`, `--only-dirs`
-: List only directories, not files.
+: list only directories.
+
+`-I`, `--ignore-glob=GLOBS`
+: glob patterns (pipe-separated) of files to ignore.
 
 
 LONG VIEW OPTIONS
@@ -120,72 +112,73 @@ LONG VIEW OPTIONS
 These options are available when running with `--long` (`-l`):
 
 `-b`, `--binary`
-: List file sizes with binary prefixes.
+: list file sizes with binary prefixes.
 
 `-B`, `--bytes`
-: List file sizes in bytes, without any prefixes.
-
-`--changed`
-: Use the changed timestamp field.
+: list file sizes in bytes, without any prefixes.
 
 `-g`, `--group`
-: List each file’s group.
-
-`-h`, `--header`
-: Add a header row to each column.
-
-`-H`, `--links`
-: List each file’s number of hard links.
-
-`-i`, `--inode`
-: List each file’s inode number.
-
-`-m`, `--modified`
-: Use the modified timestamp field.
+: list each file's group.
 
 `-n`, `--numeric`
-: List numeric user and group IDs.
+: list numeric user and group IDs.
+
+`-h`, `--header`
+: add a header row to each column.
+
+`-i`, `--inode`
+: list each file's inode number.
+
+`-H`, `--links`
+: list each file's number of hard links.
+
+`-m`, `--modified`
+: use the modified timestamp field.
+
+`--changed`
+: use the changed timestamp field.
 
 `-S`, `--blocks`
-: List each file’s number of file system blocks.
+: show number of file system blocks.
 
 `-t`, `--time=WORD`
-: Which timestamp field to list.
-
-: Valid timestamp fields are ‘`modified`’, ‘`changed`’, ‘`accessed`’, and ‘`created`’.
-
-`--time-style=STYLE`
-: How to format timestamps.
-
-: Valid timestamp styles are ‘`default`’, ‘`iso`’, ‘`long-iso`’, and ‘`full-iso`’.
+: which timestamp field to list.
+Valid timestamp fields are 'modified', 'changed', 'accessed', and 'created'.
 
 `-u`, `--accessed`
-: Use the accessed timestamp field.
+: use the accessed timestamp field.
 
 `-U`, `--created`
-: Use the created timestamp field.
+: use the created timestamp field.
+
+`--time-style=STYLE`
+: how to format timestamps.
+Valid timestamp styles are 'default', 'iso', 'long-iso', and 'full-iso'.
 
 `--no-permissions`
-: Suppress the permissions field.
+: suppress the permissions field.
 
 `--no-filesize`
-: Suppress the file size field.
+: suppress the filesize field.
 
 `--no-user`
-: Suppress the user field.
+: suppress the user field.
 
 `--no-time`
-: Suppress the time field.
+: suppress the time field.
 
-`-@`, `--extended`
-: List each file’s extended attributes and sizes.
+`--octal-permissions`
+: list each file's permission in octal format.
 
 `--git`  [if exa was built with git support]
-: List each file’s Git status, if tracked.
+: List each file's Git status, if tracked.
 
-This adds a two-character column indicating the staged and unstaged statuses respectively. The status character can be ‘`-`’ for not modified, ‘`M`’ for a modified file, ‘`N`’ for a new file, ‘`D`’ for deleted, ‘`R`’ for renamed, ‘`T`’ for type-change, ‘`I`’ for ignored, and ‘`U`’ for conflicted.
+This adds a two-character column indicating the staged and unstaged statuses respectively. The status character can be '`-`' for not modified, '`M`' for a modified file, '`N`' for a new file, '`D`' for deleted, '`R`' for renamed, '`T`' for type-change, '`I`' for ignored, and '`U`' for conflicted.
 
-Directories will be shown to have the status of their contents, which is how ‘deleted’ is possible: if a directory contains a file that has a certain status, it will be shown to have that status.
+Directories will be shown to have the status of their contents, which is how 'deleted' is possible: if a directory contains a file that has a certain status, it will be shown to have that status.
+
+`-@`, `--extended`
+: List each file's extended attributes and sizes.
 
 
 ENVIRONMENT VARIABLES
@@ -197,32 +190,32 @@ exa responds to the following environment variables:
 
 Overrides the width of the terminal, in characters.
 
-For example, ‘`COLUMNS=80 exa`’ will show a grid view with a maximum width of 80 characters.
+For example, '`COLUMNS=80 exa`' will show a grid view with a maximum width of 80 characters.
 
-This option won’t do anything when exa’s output doesn’t wrap, such as when using the `--long` view.
+This option won't do anything when exa's output doesn't wrap, such as when using the `--long` view.
 
 ## `EXA_STRICT`
 
 Enables _strict mode_, which will make exa error when two command-line options are incompatible.
 
-Usually, options can override each other going right-to-left on the command line, so that exa can be given aliases: creating an alias ‘`exa=exa --sort=ext`’ then running ‘`exa --sort=size`’ with that alias will run ‘`exa --sort=ext --sort=size`’, and the sorting specified by the user will override the sorting specified by the alias.
+Usually, options can override each other going right-to-left on the command line, so that exa can be given aliases: creating an alias '`exa=exa --sort=ext`' then running '`exa --sort=size`' with that alias will run '`exa --sort=ext --sort=size`', and the sorting specified by the user will override the sorting specified by the alias.
 
 In strict mode, the two options will not co-operate, and exa will error.
 
-This option is intended for use with automated scripts and other situations where you want to be certain you’re typing in the right command.
+This option is intended for use with automated scripts and other situations where you want to be certain you're typing in the right command.
 
 ## `EXA_GRID_ROWS`
 
-Limits the grid-details view (‘`exa --grid --long`’) so it’s only activated when at least the given number of rows of output would be generated.
+Limits the grid-details view ('`exa --grid --long`') so it's only activated when at least the given number of rows of output would be generated.
 
-With widescreen displays, it’s possible for the grid to look very wide and sparse, on just one or two lines with none of the columns lining up.
-By specifying a minimum number of rows, you can only use the view if it’s going to be worth using.
+With widescreen displays, it's possible for the grid to look very wide and sparse, on just one or two lines with none of the columns lining up.
+By specifying a minimum number of rows, you can only use the view if it's going to be worth using.
 
 ## `EXA_ICON_SPACING`
 
-Specifies the number of spaces to print between an icon (see the ‘`--icons`’ option) and its file name.
+Specifies the number of spaces to print between an icon (see the '`--icons`' option) and its file name.
 
-Different terminals display icons differently, as they usually take up more than one character width on screen, so there’s no “standard” number of spaces that exa can use to separate an icon from text. One space may place the icon too close to the text, and two spaces may place it too far away. So the choice is left up to the user to configure depending on their terminal emulator.
+Different terminals display icons differently, as they usually take up more than one character width on screen, so there's no "standard" number of spaces that exa can use to separate an icon from text. One space may place the icon too close to the text, and two spaces may place it too far away. So the choice is left up to the user to configure depending on their terminal emulator.
 
 ## `NO_COLOR`
 
@@ -253,10 +246,10 @@ EXIT STATUSES
 AUTHOR
 ======
 
-exa is maintained by Benjamin ‘ogham’ Sago and many other contributors.
+exa is maintained by Benjamin 'ogham' Sago and many other contributors.
 
-**Website:** `https://the.exa.website/` \
-**Source code:** `https://github.com/ogham/exa` \
+**Website:** `https://the.exa.website/` \\
+**Source code:** `https://github.com/ogham/exa` \\
 **Contributors:** `https://github.com/ogham/exa/graphs/contributors`
 
 

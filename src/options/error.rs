@@ -104,7 +104,7 @@ impl OptionsError {
     pub fn suggestion(&self) -> Option<&'static str> {
         // ‘ls -lt’ and ‘ls -ltr’ are common combinations
         match self {
-            Self::BadArgument(time, r) if *time == &flags::TIME && r == "r" => {
+            Self::BadArgument(time, r) if *time == flags::TIME && r == "r" => {
                 Some("To sort oldest files last, try \"--sort oldest\", or just \"-sold\"")
             }
             Self::Parse(ParseError::NeedsValue { ref flag, .. }) if *flag == Flag::Short(b't') => {

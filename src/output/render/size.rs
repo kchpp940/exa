@@ -48,7 +48,8 @@ impl f::Size {
         };
 
         TextCell {
-            width: DisplayWidth::from(&*number) + DisplayWidth::from(symbol),
+            // symbol is guaranteed to be ASCII since unit prefixes are hardcoded.
+            width: DisplayWidth::from(&*number) + symbol.len(),
             contents: vec![
                 colours.size(Some(prefix)).paint(number),
                 colours.unit(Some(prefix)).paint(symbol),
@@ -64,7 +65,7 @@ impl f::DeviceIDs {
         let minor = self.minor.to_string();
 
         TextCell {
-            width: DisplayWidth::from(major.as_str()) + DisplayWidth::from(",") + DisplayWidth::from(minor.as_str()),
+            width: DisplayWidth::from(major.len() + 1 + minor.len()),
             contents: vec![
                 colours.major().paint(major),
                 colours.comma().paint(","),
