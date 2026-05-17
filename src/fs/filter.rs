@@ -2,6 +2,7 @@
 
 use std::cmp::Ordering;
 use std::iter::FromIterator;
+use std::path::Path;
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 
@@ -64,16 +65,6 @@ pub struct FileFilter {
 
 impl FileFilter {
     /// Remove every file in the given vector that does *not* pass the
-    /// filter predicate for files found inside a directory.
-    pub fn filter_child_files(&self, files: &mut Vec<File<'_>>) {
-        files.retain(|f| ! self.ignore_patterns.is_ignored(&f.name));
-
-        if self.only_dirs {
-            files.retain(File::is_directory);
-        }
-    }
-
-    /// Remove every file in the given vector that does *not* pass the
     /// filter predicate for file names specified on the command-line.
     ///
     /// The rules are different for these types of files than the other
@@ -84,7 +75,7 @@ impl FileFilter {
     /// from the glob, even though the globbing is done by the shell!
     pub fn filter_argument_files(&self, files: &mut Vec<File<'_>>) {
         files.retain(|f| {
-            ! self.ignore_patterns.is_ignored(&f.name)
+            ! self.ignore_patterns.is_ignored(f, f.path.as_path())
         });
     }
 
@@ -101,8 +92,6 @@ impl FileFilter {
         }
 
         if self.list_dirs_first {
-            // This relies on the fact that `sort_by` is *stable*: it will keep
-            // adjacent elements next to each other.
             files.sort_by(|a, b| {
                 b.as_ref().points_to_directory()
                     .cmp(&a.as_ref().points_to_directory())
@@ -116,51 +105,51 @@ impl FileFilter {
 #[derive(PartialEq, Eq, Debug, Copy, Clone)]
 pub enum SortField {
 
-    /// Don’t apply any sorting. This is usually used as an optimisation in
-    /// scripts, where the order doesn’t matter.
+    /// Don't apply any sorting. This is usually used as an optimisation in
+    /// scripts, where the order doesn't matter.
     Unsorted,
 
     /// The file name. This is the default sorting.
     Name(SortCase),
 
-    /// The file’s extension, with extensionless files being listed first.
+    /// The file's extension, with extensionless files being listed first.
     Extension(SortCase),
 
-    /// The file’s size, in bytes.
+    /// The file's size, in bytes.
     Size,
 
-    /// The file’s inode, which usually corresponds to the order in which
+    /// The file's inode, which usually corresponds to the order in which
     /// files were created on the filesystem, more or less.
     #[cfg(unix)]
     FileInode,
 
-    /// The time the file was modified (the “mtime”).
+    /// The time the file was modified (the "mtime").
     ///
     /// As this is stored as a Unix timestamp, rather than a local time
     /// instance, the time zone does not matter and will only be used to
     /// display the timestamps, not compare them.
     ModifiedDate,
 
-    /// The time the file was accessed (the “atime”).
+    /// The time the file was accessed (the "atime").
     ///
     /// Oddly enough, this field rarely holds the *actual* accessed time.
-    /// Recording a read time means writing to the file each time it’s read
+    /// Recording a read time means writing to the file each time it's read
     /// slows the whole operation down, so many systems will only update the
     /// timestamp in certain circumstances. This has become common enough that
-    /// it’s now expected behaviour!
+    /// it's now expected behaviour!
     /// <https://unix.stackexchange.com/a/8842>
     AccessedDate,
 
-    /// The time the file was changed (the “ctime”).
+    /// The time the file was changed (the "ctime").
     ///
-    /// This field is used to mark the time when a file’s metadata
+    /// This field is used to mark the time when a file's metadata
     /// changed — its permissions, owners, or link count.
     ///
     /// In original Unix, this was, however, meant as creation time.
     /// <https://www.bell-labs.com/usr/dmr/www/cacm.html>
     ChangedDate,
 
-    /// The time the file was created (the “btime” or “birthtime”).
+    /// The time the file was created (the "btime" or "birthtime").
     CreatedDate,
 
     /// The type of the file: directories, links, pipes, regular, files, etc.
@@ -169,14 +158,14 @@ pub enum SortField {
     /// `fs::fields::Type`, so changing that will change this.
     FileType,
 
-    /// The “age” of the file, which is the time it was modified sorted
+    /// The "age" of the file, which is the time it was modified sorted
     /// backwards. The reverse of the `ModifiedDate` ordering!
     ///
     /// It turns out that listing the most-recently-modified files first is a
     /// common-enough use case that it deserves its own variant. This would be
     /// implemented by just using the modified date and setting the reverse
     /// flag, but this would make reversing *that* output not work, which is
-    /// bad, even though that’s kind of nonsensical. So it’s its own variant
+    /// bad, even though that's kind of nonsensical. So it's its own variant
     /// that can be reversed like usual.
     ModifiedAge,
 
@@ -197,11 +186,11 @@ pub enum SortField {
 #[derive(PartialEq, Eq, Debug, Copy, Clone)]
 pub enum SortCase {
 
-    /// Sort files case-sensitively with uppercase first, with ‘A’ coming
-    /// before ‘a’.
+    /// Sort files case-sensitively with uppercase first, with 'A' coming
+    /// before 'a'.
     ABCabc,
 
-    /// Sort files case-insensitively, with ‘A’ being equal to ‘a’.
+    /// Sort files case-insensitively, with 'A' being equal to 'a'.
     AaBbCc,
 }
 
@@ -231,9 +220,9 @@ impl SortField {
             Self::AccessedDate  => a.accessed_time().cmp(&b.accessed_time()),
             Self::ChangedDate   => a.changed_time().cmp(&b.changed_time()),
             Self::CreatedDate   => a.created_time().cmp(&b.created_time()),
-            Self::ModifiedAge   => b.modified_time().cmp(&a.modified_time()),  // flip b and a
+            Self::ModifiedAge   => b.modified_time().cmp(&a.modified_time()),
 
-            Self::FileType => match a.type_char().cmp(&b.type_char()) { // todo: this recomputes
+            Self::FileType => match a.type_char().cmp(&b.type_char()) {
                 Ordering::Equal  => natord::compare(&*a.name, &*b.name),
                 order            => order,
             },
@@ -269,7 +258,7 @@ impl SortField {
 
 
 /// The **ignore patterns** are a list of globs that are tested against
-/// each filename, and if any of them match, that file isn’t displayed.
+/// each filename, and if any of them match, that file isn't displayed.
 /// This lets a user hide, say, text files by ignoring `*.txt`.
 #[derive(PartialEq, Eq, Default, Debug, Clone)]
 pub struct IgnorePatterns {
@@ -290,18 +279,15 @@ impl IgnorePatterns {
 
     /// Create a new list from the input glob strings, turning the inputs that
     /// are valid glob patterns into an `IgnorePatterns`. The inputs that
-    /// don’t parse correctly are returned separately.
+    /// don't parse correctly are returned separately.
     pub fn parse_from_iter<'a, I: IntoIterator<Item = &'a str>>(iter: I) -> (Self, Vec<glob::PatternError>) {
         let iter = iter.into_iter();
 
-        // Almost all glob patterns are valid, so it’s worth pre-allocating
-        // the vector with enough space for all of them.
         let mut patterns = match iter.size_hint() {
             (_, Some(count))  => Vec::with_capacity(count),
              _                => Vec::new(),
         };
 
-        // Similarly, assume there won’t be any errors.
         let mut errors = Vec::new();
 
         for input in iter {
@@ -320,8 +306,18 @@ impl IgnorePatterns {
     }
 
     /// Test whether the given file should be hidden from the results.
-    fn is_ignored(&self, file: &str) -> bool {
-        self.patterns.iter().any(|p| p.matches(file))
+    /// First tries to match against the relative path, then against the file name.
+    /// This supports both path-based patterns like `*/target/*` and
+    /// filename-based patterns like `*.log`.
+    pub fn is_ignored(&self, file: &File<'_>, rel_path: &Path) -> bool {
+        self.patterns.iter().any(|p| {
+            if let Some(rel_str) = rel_path.to_str() {
+                if p.matches(rel_str) {
+                    return true;
+                }
+            }
+            p.matches(&file.name)
+        })
     }
 }
 
@@ -342,35 +338,89 @@ pub enum GitIgnore {
 #[cfg(test)]
 mod test_ignores {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn empty_matches_nothing() {
         let pats = IgnorePatterns::empty();
-        assert!(!pats.is_ignored("nothing"));
-        assert!(!pats.is_ignored("test.mp3"));
+        let file = File {
+            name: "test.mp3".into(),
+            ext: Some("mp3".into()),
+            path: PathBuf::from("/test.mp3"),
+            metadata: std::fs::metadata(".").unwrap(),
+            parent_dir: None,
+            is_all_all: false,
+        };
+        assert!(!pats.is_ignored(&file, Path::new("nothing")));
+        assert!(!pats.is_ignored(&file, Path::new("test.mp3")));
     }
 
     #[test]
-    fn ignores_a_glob() {
+    fn ignores_a_glob_by_name() {
         let (pats, fails) = IgnorePatterns::parse_from_iter(vec![ "*.mp3" ]);
         assert!(fails.is_empty());
-        assert!(!pats.is_ignored("nothing"));
-        assert!(pats.is_ignored("test.mp3"));
+        let file = File {
+            name: "test.mp3".into(),
+            ext: Some("mp3".into()),
+            path: PathBuf::from("/test.mp3"),
+            metadata: std::fs::metadata(".").unwrap(),
+            parent_dir: None,
+            is_all_all: false,
+        };
+        assert!(pats.is_ignored(&file, Path::new("test.mp3")));
+    }
+
+    #[test]
+    fn ignores_a_glob_by_path() {
+        let (pats, fails) = IgnorePatterns::parse_from_iter(vec![ "*/target/*" ]);
+        assert!(fails.is_empty());
+        let file = File {
+            name: "lib.rlib".into(),
+            ext: Some("rlib".into()),
+            path: PathBuf::from("/project/target/lib.rlib"),
+            metadata: std::fs::metadata(".").unwrap(),
+            parent_dir: None,
+            is_all_all: false,
+        };
+        assert!(pats.is_ignored(&file, Path::new("target/lib.rlib")));
     }
 
     #[test]
     fn ignores_an_exact_filename() {
         let (pats, fails) = IgnorePatterns::parse_from_iter(vec![ "nothing" ]);
         assert!(fails.is_empty());
-        assert!(pats.is_ignored("nothing"));
-        assert!(!pats.is_ignored("test.mp3"));
+        let file = File {
+            name: "nothing".into(),
+            ext: None,
+            path: PathBuf::from("/nothing"),
+            metadata: std::fs::metadata(".").unwrap(),
+            parent_dir: None,
+            is_all_all: false,
+        };
+        assert!(pats.is_ignored(&file, Path::new("nothing")));
     }
 
     #[test]
     fn ignores_both() {
         let (pats, fails) = IgnorePatterns::parse_from_iter(vec![ "nothing", "*.mp3" ]);
         assert!(fails.is_empty());
-        assert!(pats.is_ignored("nothing"));
-        assert!(pats.is_ignored("test.mp3"));
+        let file1 = File {
+            name: "nothing".into(),
+            ext: None,
+            path: PathBuf::from("/nothing"),
+            metadata: std::fs::metadata(".").unwrap(),
+            parent_dir: None,
+            is_all_all: false,
+        };
+        let file2 = File {
+            name: "test.mp3".into(),
+            ext: Some("mp3".into()),
+            path: PathBuf::from("/test.mp3"),
+            metadata: std::fs::metadata(".").unwrap(),
+            parent_dir: None,
+            is_all_all: false,
+        };
+        assert!(pats.is_ignored(&file1, Path::new("nothing")));
+        assert!(pats.is_ignored(&file2, Path::new("test.mp3")));
     }
 }
